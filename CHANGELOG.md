@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0] – unreleased
+
+### Web version
+- New tab "Measurement → properties": viscosity and surface tension from a
+  measured frequency f and damping rate Γ (or decay time τ) of a levitated
+  drop, by inversion of the exact dispersion relation of a free viscous drop,
+  after removal of the effect of a quiescent surrounding gas (first-order
+  closed form, or second order with the drop treated exactly). Gas properties
+  of Ar and He are built in (200–4000 K, any pressure); other gases by ρ_g and
+  μ_g. Warnings for a rarefied gas (Knudsen number > 0.01), a gas-dominated
+  damping and near-critical damping. The 3-D view then shows the mode of the
+  corrected properties, and the spectral solver is used as an independent check
+  of the inversion.
+- `web/src/inversion.js` is a port of the companion code of the article
+  (`odrop_inversion.py`); `npm test` compares it with that code (series, exact
+  inversion and gas correction for melts in Ar and He: relative differences
+  ≤ 2e-13) and the gas table with CoolProp.
+- The C++ solver is unchanged.
+
 ## [1.0.0] – 2026-11-22
 
 First public release.

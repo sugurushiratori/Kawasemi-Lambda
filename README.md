@@ -47,6 +47,16 @@ Pages site of this repository,
 tested against the same exact roots as the C++ code (`cd web && npm test`);
 `npm run build` regenerates the page.
 
+The second tab of the page works the other way round, for experiments: from a
+measured frequency f and damping rate Γ (or decay time τ) of a levitated drop of
+known density and radius, it gives the viscosity and surface tension, with the
+effect of the surrounding gas (Ar, He or a gas of given ρ_g and μ_g) removed
+first, and compares them with the Lamb and Rayleigh formulas. This is the method
+of the article above; `web/src/inversion.js` is a port of the article's
+companion code and is tested against it. It assumes a quiescent, unbounded
+continuum gas and does not apply to gas jets (aerodynamic levitation) or to a
+rarefied gas.
+
 ## Build
 
 Requirements: a C++20 compiler, CMake ≥ 3.20, [Eigen](https://eigen.tuxfamily.org) 3.4

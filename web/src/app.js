@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { solveMode, radial, legendre, legendreNorm } from './solver.js';
 import { MATERIALS } from './materials.js';
 import { TEXT } from './i18n.js';
+import { gasCorrection, exact, gasProps } from './inversion.js';
 
 // ------------------------------------------------------------------ state
 const state = {
@@ -16,7 +17,12 @@ const state = {
   surfColor: 'disp', opacity: 0.55, grid: true,
   vectors: 'section', vscale: 3.0,
   section: 'speed',
+  tab: 'forward',
+  // measurement -> properties (default: Ni at 1728 K, R = 1 mm, in Ar at 1 atm; the drop of the article)
+  inv: { material: 'Ni', rho: 7890, R: 1.0, l: 2, f: 211.32, damp: 'Gamma', Gamma: 3.0288, tau: 330.16,
+    gas: 'Ar', Tg: 1728, p: 101.325, rhoG: 0.2817, muG: 79.76, refine: 2 },
 };
+let invOut = null;        // result of the last inversion
 let mode = null;          // result of solveMode
 let fields = null;        // precomputed amplitudes for drawing
 let ynorm = 1;
@@ -425,9 +431,12 @@ function render() {
   const mats = MATERIALS.map((m) => opt(m.key, `${m.key} (${m.T} K)`, state.material)).join('') + opt('custom', T.custom, state.material);
   const ls = [2, 3, 4, 5, 6, 7, 8].map((l) => opt(l, l, state.l)).join('');
   const ms = Array.from({ length: state.l + 1 }, (_, m) => opt(m, m, state.m)).join('');
-  panel.innerHTML = `
-  <div class="lang"><button data-lang="en" class="${state.lang === 'en' ? 'on' : ''}">EN</button> <button data-lang="ja" class="${state.lang === 'ja' ? 'on' : ''}">日本語</button></div>
-  <h1><img class="logo" src="${window.LAMBDA_LOGO || ''}" alt="LAMBDA"></h1><div class="sub">${T.subtitle}</div>
+  const tabs = `<div class="tabs"><button data-tab="forward" class="${state.tab === 'forward' ? 'on' : ''}">${T.tabFwd}</button><button data-tab="inverse" class="${state.tab === 'inverse' ? 'on' : ''}">${T.tabInv}</button></div>`;
+  const head = `<div class="lang"><button data-lang="en" class="${state.lang === 'en' ? 'on' : ''}">EN</button> <button data-lang="ja" class="${state.lang === 'ja' ? 'on' : ''}">日本語</button></div>
+  <h1><img class="logo" src="${window.LAMBDA_LOGO || ''}" alt="LAMBDA"></h1><div class="sub">${T.subtitle}</div>` + tabs;
+  const foot = `LAMBDA · <a href="https://github.com/sugurushiratori/Kawasemi-Lambda">github.com/sugurushiratori/Kawasemi-Lambda</a>`;
+  if (state.tab === 'inverse') panel.innerHTML = head + invPanel(T) + `<footer>${T.invNote}<br><br>${foot}</footer>`;
+  else panel.innerHTML = head + `
   <h2>${T.drop}</h2>
   <label class="check"><input type="checkbox" id="useOh" ${state.useOh ? 'checked' : ''}>${T.useOh}</label>
   <div id="physBox" style="display:${state.useOh ? 'none' : 'block'}">
@@ -444,7 +453,7 @@ function render() {
   <h2>${T.results}</h2><div id="results">${mode ? results() : T.computing}</div>
   <h2>${T.advanced}</h2>
   <label>${T.Nr}</label><select id="Nr">${[32, 40, 48, 64, 80].map((n) => opt(n, n, state.Nr)).join('')}</select>
-  <footer>${T.note}<br><br>LAMBDA · <a href="https://github.com/sugurushiratori/Kawasemi-Lambda">github.com/sugurushiratori/Kawasemi-Lambda</a></footer>`;
+  <footer>${T.note}<br><br>${foot}</footer>`;
   toolbar.innerHTML = `
   <div class="grp"><button class="play" id="play" title="${state.playing ? T.pause : T.play}">${state.playing ? '❚❚' : '▶'}</button>
     <label>${T.speed}<input type="range" id="speed" min="0.05" max="2" step="0.05" value="${state.speed}"></label>
@@ -486,18 +495,27 @@ function scheduleSolve() {
 function solve() {
   const Oh = oh();
   const ok = state.useOh ? Oh > 0 : state.rho > 0 && state.mu > 0 && state.sigma > 0 && state.R > 0;
-  if (!ok || !isFinite(Oh)) { document.getElementById('results').innerHTML = `<div class="warn">${t().invalid}</div>`; document.getElementById('status').textContent = ''; return; }
+  const resEl = document.getElementById('results');
+  if (!ok || !isFinite(Oh)) { if (resEl) resEl.innerHTML = `<div class="warn">${t().invalid}</div>`; document.getElementById('status').textContent = ''; return; }
   const t0 = performance.now();
   mode = solveMode(state.l, Oh, state.Nr);
   precompute();
   phase = 0; decayArg = 0;
-  document.getElementById('results').innerHTML = results();
+  if (resEl) resEl.innerHTML = results();
+  if (state.tab === 'inverse') invCheck();
   document.getElementById('status').textContent = `ℓ = ${state.l}, m = ${state.m} · ${(performance.now() - t0).toFixed(0)} ms`;
 }
 
 function bind() {
   const $ = (id) => document.getElementById(id);
   panel.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => { state.lang = b.dataset.lang; render(); });
+  panel.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => {
+    if (state.tab === b.dataset.tab) return;
+    state.tab = b.dataset.tab; render();
+    if (state.tab === 'inverse') invCompute();
+  });
+  bindToolbar();
+  if (state.tab === 'inverse') { bindInv(); return; }
   $('useOh').onchange = (e) => { state.useOh = e.target.checked; if (state.useOh) state.Oh = Number(oh().toPrecision(4)); render(); scheduleSolve(); };
   $('material').onchange = (e) => {
     state.material = e.target.value;
@@ -510,6 +528,9 @@ function bind() {
   $('l').onchange = (e) => { state.l = Number(e.target.value); state.m = Math.min(state.m, state.l); render(); scheduleSolve(); };
   $('m').onchange = (e) => { state.m = Number(e.target.value); if (mode) { precompute(); document.getElementById('status').textContent = `ℓ = ${state.l}, m = ${state.m}`; } };
   $('Nr').onchange = (e) => { state.Nr = Number(e.target.value); scheduleSolve(); };
+}
+function bindToolbar() {
+  const $ = (id) => document.getElementById(id);
   $('amp').oninput = (e) => { state.amp = Number(e.target.value); $('ampV').textContent = state.amp.toFixed(2); };
   $('play').onclick = () => { state.playing = !state.playing; $('play').textContent = state.playing ? '❚❚' : '▶'; $('play').title = state.playing ? t().pause : t().play; };
   $('grid').onchange = (e) => { state.grid = e.target.checked; };
@@ -523,6 +544,137 @@ function bind() {
   $('section').onchange = (e) => { state.section = e.target.value; overlay(); };
 }
 
+// ------------------------------------------------------------------ measurement -> properties
+function invPanel(T) {
+  const v = state.inv;
+  const mats = MATERIALS.map((m) => opt(m.key, `${m.key} (${m.T} K)`, v.material)).join('') + opt('custom', T.custom, v.material);
+  const ls = [2, 3, 4, 5, 6].map((l) => opt(l, l, v.l)).join('');
+  const gases = opt('none', T.gasNone, v.gas) + opt('Ar', 'Ar', v.gas) + opt('He', 'He', v.gas) + opt('custom', T.gasCustom, v.gas);
+  const table = v.gas === 'Ar' || v.gas === 'He';
+  return `
+  <h2>${T.drop}</h2>
+  <label>${T.material}</label><select id="iMaterial">${mats}</select>
+  <div class="row"><div><label>${T.rho}</label><input type="number" id="iRho" value="${v.rho}" step="any"></div>
+    <div><label>${T.R}</label><input type="number" id="iR" value="${v.R}" step="any"></div></div>
+  <h2>${T.meas}</h2>
+  <div class="row"><div><label>${T.l}</label><select id="iL">${ls}</select></div>
+    <div><label>${T.fHz}</label><input type="number" id="iF" value="${v.f}" step="any"></div></div>
+  <div class="row"><div><label>${T.dampBy}</label><select id="iDamp">${opt('Gamma', 'Γ [s⁻¹]', v.damp)}${opt('tau', 'τ [ms]', v.damp)}</select></div>
+    <div><label>${v.damp === 'Gamma' ? T.GammaIn : T.tauIn}</label><input type="number" id="iDampV" value="${v.damp === 'Gamma' ? v.Gamma : v.tau}" step="any"></div></div>
+  <h2>${T.gasH}</h2>
+  <select id="iGas">${gases}</select>
+  <div style="display:${table ? 'block' : 'none'}">
+    <div class="row"><div><label>${T.Tg}</label><input type="number" id="iTg" value="${v.Tg}" step="any"></div>
+      <div><label>${T.pg}</label><input type="number" id="iP" value="${v.p}" step="any"></div></div>
+    <div class="note">${T.TgNote}</div>
+  </div>
+  <div style="display:${v.gas === 'custom' ? 'block' : 'none'}">
+    <div class="row"><div><label>${T.rhoG}</label><input type="number" id="iRhoG" value="${v.rhoG}" step="any"></div>
+      <div><label>${T.muG}</label><input type="number" id="iMuG" value="${v.muG}" step="any"></div></div>
+  </div>
+  <div style="display:${v.gas === 'none' ? 'none' : 'block'}">
+    <div id="gasInfo" class="note"></div>
+    <label>${T.method}</label><select id="iRefine">${opt(0, T.m0, v.refine)}${opt(2, T.m2, v.refine)}</select>
+  </div>
+  <h2>${T.invResults}</h2><div id="invResults"></div>`;
+}
+let invTimer = null;
+function bindInv() {
+  const $ = (id) => document.getElementById(id);
+  const v = state.inv;
+  const later = () => { clearTimeout(invTimer); invTimer = setTimeout(invCompute, 150); };
+  $('iMaterial').onchange = (e) => {
+    v.material = e.target.value;
+    const m = MATERIALS.find((x) => x.key === v.material);
+    if (m) { v.rho = m.rho; v.Tg = m.T; }
+    render(); invCompute();
+  };
+  $('iRho').oninput = (e) => { v.rho = Number(e.target.value); v.material = 'custom'; $('iMaterial').value = 'custom'; later(); };
+  $('iR').oninput = (e) => { v.R = Number(e.target.value); later(); };
+  $('iL').onchange = (e) => { v.l = Number(e.target.value); invCompute(); };
+  $('iF').oninput = (e) => { v.f = Number(e.target.value); later(); };
+  $('iDamp').onchange = (e) => {
+    v.damp = e.target.value;
+    if (v.damp === 'tau' && v.Gamma > 0) v.tau = Number((1000 / v.Gamma).toPrecision(6));
+    if (v.damp === 'Gamma' && v.tau > 0) v.Gamma = Number((1000 / v.tau).toPrecision(6));
+    render(); invCompute();
+  };
+  $('iDampV').oninput = (e) => {
+    const x = Number(e.target.value);
+    if (v.damp === 'Gamma') { v.Gamma = x; v.tau = 1000 / x; } else { v.tau = x; v.Gamma = 1000 / x; }
+    later();
+  };
+  $('iGas').onchange = (e) => { v.gas = e.target.value; render(); invCompute(); };
+  $('iTg').oninput = (e) => { v.Tg = Number(e.target.value); later(); };
+  $('iP').oninput = (e) => { v.p = Number(e.target.value); later(); };
+  $('iRhoG').oninput = (e) => { v.rhoG = Number(e.target.value); later(); };
+  $('iMuG').oninput = (e) => { v.muG = Number(e.target.value); later(); };
+  $('iRefine').onchange = (e) => { v.refine = Number(e.target.value); invCompute(); };
+}
+const fill = (s, k, x) => s.replace('{' + k + '}', x);
+function invCompute() {
+  const T = t(), v = state.inv, el = document.getElementById('invResults');
+  if (!el) return;
+  invOut = null;
+  const R = v.R * 1e-3, rho = v.rho, l = v.l, Gamma = v.Gamma, omega = 2 * Math.PI * v.f;
+  if (!(R > 0 && rho > 0 && Gamma > 0 && omega > 0)) { el.innerHTML = `<div class="warn">${T.invalid}</div>`; return; }
+  const warns = [];
+  let G = Gamma, w = omega, load = 0, gasLine = '';
+  try {
+    if (v.gas !== 'none') {
+      let rhoG, muG, mfp = null;
+      if (v.gas === 'custom') { rhoG = v.rhoG; muG = v.muG * 1e-6; }
+      else {
+        const g = gasProps(v.gas, v.Tg, v.p * 1e3);
+        rhoG = g.rho; muG = g.mu; mfp = g.mfp;
+        gasLine = `ρ_g = ${fmt(rhoG, 4)} kg/m³, μ_g = ${fmt(muG * 1e6, 4)} μPa·s, ${T.mfp} ${fmt(mfp * 1e6, 3)} μm`
+          + (g.extrapolated ? ` <span class="warn">(${T.extrap})</span>` : '') + `<br>${T.gasPropsNote}`;
+      }
+      const c = gasCorrection(Gamma, omega, R, rho, rhoG, muG, l, v.refine, mfp);
+      G = c.Gamma; w = c.omega; load = c.load;
+      if (c.warnings.includes('knudsen')) warns.push(fill(T.wKn, 'kn', fmt(c.Kn, 2)));
+      if (c.warnings.includes('gasDominates')) warns.push(T.wDom);
+      if (c.warnings.includes('useRefine')) warns.push(T.wRef);
+    }
+    const gi = document.getElementById('gasInfo'); if (gi) gi.innerHTML = gasLine;
+    const r = exact(G, w, R, rho, l, true);
+    if (r.Ssigma > 1) warns.push(fill(T.wCrit, 's', r.Ssigma.toFixed(2)));
+    if (Gamma / omega > 1) warns.push(fill(T.wZeta, 'z', (Gamma / omega).toFixed(2)));
+    const A = (l - 1) * (2 * l + 1), B = l * (l - 1) * (l + 2);
+    const muLR = (rho * R * R * Gamma) / A, sigLR = (rho * R ** 3 * omega ** 2) / B;
+    const mu = rho * r.nu, sigma = r.sigma, Oh = mu / Math.sqrt(rho * sigma * R);
+    invOut = { G, w, mu, sigma, l };
+    const rows = [['Oh', fmt(Oh, 4)]];
+    if (v.gas !== 'none') {
+      rows.push([T.gasShare, pct(load / (1 + load)).replace('+', '')]);
+      rows.push([T.vacuum, `${fmt(G, 5)} s⁻¹, ${fmt(w / (2 * Math.PI), 6)} Hz`]);
+    }
+    let html = '<table class="res">' + rows.map(([k, x]) => `<tr><td>${k}</td><td class="v">${x}</td></tr>`).join('') + '</table>';
+    html += `<table class="res cmp"><tr><td></td><td class="v"><b>${T.colMu}</b></td><td class="v"><b>${T.colSig}</b></td></tr>
+      <tr><td>${T.rowLR}</td><td class="v">${fmt(muLR * 1e3, 5)}</td><td class="v">${fmt(sigLR, 5)}</td></tr>
+      <tr><td><b>${T.rowCorr}</b></td><td class="v"><b>${fmt(mu * 1e3, 5)}</b></td><td class="v"><b>${fmt(sigma, 5)}</b></td></tr>
+      <tr><td>${T.rowDiff}</td><td class="v">${pct(mu / muLR - 1)}</td><td class="v">${pct(sigma / sigLR - 1)}</td></tr></table>`;
+    html += warns.map((x) => `<div class="warn">${x}</div>`).join('');
+    html += `<div class="note">${T.viewNote}</div><div class="note" id="invCheck"></div>`;
+    el.innerHTML = html;
+    // show the mode of the corrected properties
+    Object.assign(state, { rho, mu: mu * 1e3, sigma, R: v.R, l, m: Math.min(state.m, l), useOh: false, material: 'custom' });
+    scheduleSolve();
+  } catch (e) {
+    const gi = document.getElementById('gasInfo'); if (gi) gi.innerHTML = gasLine;
+    el.innerHTML = `<div class="warn">${fill(T.wFail, 'msg', e.message)}</div>`;
+  }
+}
+// the forward solver (spectral, independent of the Bessel functions) with the corrected
+// properties must give back the vacuum values Gamma_c, omega_c
+function invCheck() {
+  const el = document.getElementById('invCheck');
+  if (!el || !invOut || !mode || mode.lambda.im === 0) return;
+  const R = state.R * 1e-3, tv = (state.rho * R * R) / (state.mu * 1e-3);
+  const G = -mode.lambda.re / tv, w = mode.lambda.im / tv;
+  const e = Math.max(Math.abs(G / invOut.G - 1), Math.abs(w / invOut.w - 1));
+  el.textContent = `${t().checkFwd} ${e.toExponential(1)}`;
+}
 render();
 resize();
 solve();
