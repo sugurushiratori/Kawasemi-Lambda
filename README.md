@@ -30,9 +30,9 @@ LAMBDA accompanies
 
 > S. Shiratori et al., "Explicit Corrections for Finite Viscosity and Ambient
 > Gas to the Lamb and Rayleigh Formulas for the Oscillating-Drop Method",
-> *Int. J. Thermophys.* (submitted).
+> arXiv:2612.08740 (2026), <https://doi.org/10.48550/arXiv.2612.08740>.
 
-The article is under review; the reference will be updated when it is published.
+The article is submitted to *Meas. Sci. Technol.*; the reference will be updated when it is published.
 
 ## Web version (no installation)
 
@@ -191,11 +191,11 @@ python3 tools/chandrasekhar_roots.py --oh 0.0316 --l 2 3 4    # needs mpmath
 
 ## Citation
 
-Software: S. Shiratori, *LAMBDA* (version 1.0.0), Zenodo,
-<https://doi.org/10.5281/zenodo.24429697>; see [CITATION.cff](CITATION.cff).
-To cite all versions, use the concept DOI <https://doi.org/10.5281/zenodo.24429696>, which always
-resolves to the latest version. Please also cite the article given at the top
-of this file.
+Software: S. Shiratori, *LAMBDA*, Zenodo, <https://doi.org/10.5281/zenodo.24429696>
+(concept DOI: all versions, resolves to the latest); see [CITATION.cff](CITATION.cff).
+The article used version 1.0.0, <https://doi.org/10.5281/zenodo.24429697>; each
+release has its own DOI on Zenodo. Please also cite the article given at the
+top of this file.
 
 ## Licence
 

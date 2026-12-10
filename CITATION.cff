@@ -6,9 +6,9 @@ authors:
   - family-names: Shiratori
     given-names: Suguru
     affiliation: Tokyo City University
-version: 1.0.0
-date-released: 2026-11-22
-doi: 10.5281/zenodo.24429697
+version: 1.1.0
+date-released: 2026-12-10
+doi: 10.5281/zenodo.24429696
 identifiers:
   - type: doi
     value: 10.5281/zenodo.24429697
@@ -25,3 +25,15 @@ keywords:
   - Chebyshev collocation
   - surface tension
   - viscosity
+references:
+  - type: article
+    title: "Explicit Corrections for Finite Viscosity and Ambient Gas to the Lamb and Rayleigh Formulas for the Oscillating-Drop Method"
+    authors:
+      - family-names: Shiratori
+        given-names: Suguru
+      - name: "et al."
+    year: 2026
+    identifiers:
+      - type: doi
+        value: 10.48550/arXiv.2612.08740
+        description: "arXiv:2612.08740"

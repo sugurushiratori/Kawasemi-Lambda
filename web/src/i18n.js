@@ -45,7 +45,7 @@ export const TEXT = {
     wCrit: 'Near critical damping: d ln σ / d ln Γ = {s} > 1, so σ is controlled by the less precise Γ.',
     wZeta: 'Γ/ω = {z} > 1: check that this is the least-damped oscillatory mode of degree ℓ.',
     wFail: 'No solution: {msg}',
-    invNote: 'Inversion of the exact dispersion relation of a free viscous drop (Chandrasekhar 1959, Reid 1960), after removing the effect of a quiescent, unbounded gas (S. Shiratori et al., Int. J. Thermophys., submitted). The measured Γ and f must be those of the least-damped mode of degree ℓ, with the frequency already corrected for static deformation and rotation. Not for gas jets (aerodynamic levitation) or forced gas flow.',
+    invNote: 'Inversion of the exact dispersion relation of a free viscous drop (Chandrasekhar 1959, Reid 1960), after removing the effect of a quiescent, unbounded gas (S. Shiratori et al., <a href="https://doi.org/10.48550/arXiv.2612.08740">arXiv:2612.08740</a>). The measured Γ and f must be those of the least-damped mode of degree ℓ, with the frequency already corrected for static deformation and rotation. Not for gas jets (aerodynamic levitation) or forced gas flow.',
   },
   ja: {
     title: 'LAMBDA — 粘性液滴の振動',
@@ -93,6 +93,6 @@ export const TEXT = {
     wCrit: '臨界減衰に近い：d ln σ / d ln Γ = {s} > 1 なので、σ は精度の低い Γ で決まる。',
     wZeta: 'Γ/ω = {z} > 1：次数 ℓ の最も減衰の遅い振動モードかを確かめる。',
     wFail: '解が見つからない：{msg}',
-    invNote: '自由な粘性液滴の厳密な分散関係（Chandrasekhar 1959、Reid 1960）を、静止した無限の気体の効果を除いてから逆に解く（S. Shiratori et al., Int. J. Thermophys., 投稿中）。Γ と f は次数 ℓ の最も減衰の遅いモードのもので、振動数は静的な変形と回転の補正をしたもの。ガスジェット（ガス浮遊）や強制的な気流には使えない。',
+    invNote: '自由な粘性液滴の厳密な分散関係（Chandrasekhar 1959、Reid 1960）を、静止した無限の気体の効果を除いてから逆に解く（S. Shiratori et al., <a href="https://doi.org/10.48550/arXiv.2612.08740">arXiv:2612.08740</a>）。Γ と f は次数 ℓ の最も減衰の遅いモードのもので、振動数は静的な変形と回転の補正をしたもの。ガスジェット（ガス浮遊）や強制的な気流には使えない。',
   },
 };

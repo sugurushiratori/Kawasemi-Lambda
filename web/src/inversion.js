@@ -2,7 +2,7 @@
 // (oscillating-drop method): JavaScript port of odrop_inversion.py, the
 // companion code of S. Shiratori et al., "Explicit Corrections for Finite
 // Viscosity and Ambient Gas to the Lamb and Rayleigh Formulas for the
-// Oscillating-Drop Method".
+// Oscillating-Drop Method", arXiv:2612.08740.
 //
 //   gasCorrection()  (Gamma, omega) in a quiescent gas -> (Gamma_c, omega_c) in vacuum
 //   exact()          (Gamma_c, omega_c) -> (nu, sigma), exact viscous-drop dispersion relation

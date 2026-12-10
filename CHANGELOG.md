@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.0] – unreleased
+## [1.1.0] – 2026-12-10
 
 ### Web version
 - New tab "Measurement → properties": viscosity and surface tension from a
@@ -18,6 +18,9 @@
   inversion and gas correction for melts in Ar and He: relative differences
   ≤ 2e-13) and the gas table with CoolProp.
 - The C++ solver is unchanged.
+
+### Documentation
+- The accompanying article is on arXiv (arXiv:2612.08740); README updated.
 
 ## [1.0.0] – 2026-11-22
 
